@@ -63,8 +63,11 @@ final class LedController: NSObject, @unchecked Sendable {
                 link.close()
                 self.links[id] = nil
             }
-            for device in devices where self.links[device.id] == nil {
-                self.links[device.id] = StripLink(id: device.id, family: device.family, controller: self)
+            for device in devices {
+                if self.links[device.id] == nil {
+                    self.links[device.id] = StripLink(id: device.id, family: device.family, controller: self)
+                }
+                self.links[device.id]?.balance = device.balance
             }
             if self.status == .ready { self.links.values.forEach { $0.start() } }
             self.publishStates()
@@ -79,6 +82,11 @@ final class LedController: NSObject, @unchecked Sendable {
                 for command in commands { link.send(command) }
             }
         }
+    }
+
+    /// Changes one strip's balance without saving it, for a live preview. `setDevices` puts back the saved one.
+    func setBalance(_ id: UUID, _ balance: ColorBalance?) {
+        queue.async { self.links[id]?.balance = balance }
     }
 
     func retryNow() {
@@ -190,6 +198,10 @@ final class StripLink: NSObject, CBPeripheralDelegate, @unchecked Sendable {
     private var closed = false
     private var pendingAck: ((WriteOutcome) -> Void)?
     private var writeQueue: WriteQueue!
+    var balance: ColorBalance?
+    /// What this link last sent, to apply the balance at the right brightness. Unknown counts as full.
+    private var lastColor: Rgb?
+    private var brightness = 100
 
     init(id: UUID, family: LedFamily, controller: LedController) {
         self.id = id
@@ -205,6 +217,22 @@ final class StripLink: NSObject, CBPeripheralDelegate, @unchecked Sendable {
     }
 
     func send(_ command: Command) {
+        switch command {
+        case .color(let rgb): lastColor = rgb
+        case .effect, .scene: lastColor = nil
+        case .brightness(let percent): brightness = percent.clamped(0, 100)
+        default: break
+        }
+        enqueue(command)
+        // The balance blends on how dim the LEDs are, so a new brightness changes the colour too.
+        if case .brightness = command, let balance, let lastColor {
+            enqueue(.color(balance.apply(lastColor, brightness: brightness)))
+        }
+    }
+
+    private func enqueue(_ command: Command) {
+        var command = command
+        if let balance, case .color(let rgb) = command { command = .color(balance.apply(rgb, brightness: brightness)) }
         let frames = family.encode(command)
         if frames.isEmpty { return }
         writeQueue.enqueue(command, frames: frames)

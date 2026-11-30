@@ -6,6 +6,7 @@ struct LightPage: View {
     let model: AppModel
     let theme: Theme
     let accent: Color
+    let openBalance: () -> Void
     @State private var brightness = 100.0
     @State private var speed = 50.0
 
@@ -39,6 +40,7 @@ struct LightPage: View {
                                 swatch("Cool", Rgb.fromKelvin(6500))
                             }
                         }
+                        QuietButton(title: "Colour balance…", systemImage: "slider.horizontal.3", theme: theme, action: openBalance)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

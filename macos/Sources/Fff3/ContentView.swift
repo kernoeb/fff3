@@ -6,6 +6,7 @@ struct ContentView: View {
     @Bindable var model: AppModel
     @Environment(\.colorScheme) private var scheme
     @State private var adding = ProcessInfo.processInfo.environment["FFF3_PAGE"] == "add"
+    @State private var balancing: BalanceTarget?
 
     private var theme: Theme { .of(scheme) }
     private var accent: Color { theme.accent(model.accent) }
@@ -23,7 +24,7 @@ struct ContentView: View {
                 } else if model.devices.isEmpty {
                     EmptyState(theme: theme, accent: accent, onAccent: theme.onAccent(model.accent)) { adding = true }
                 } else if model.page == .light {
-                    LightPage(model: model, theme: theme, accent: accent)
+                    LightPage(model: model, theme: theme, accent: accent) { openBalance(model.targetIds.first) }
                 } else {
                     MusicPage(model: model, theme: theme, accent: accent)
                 }
@@ -38,6 +39,18 @@ struct ContentView: View {
         }
         .background(TransparentWindow())
         .animation(.easeOut(duration: 0.25), value: model.accent)
+        .sheet(item: $balancing) { target in
+            BalanceSheet(model: model, theme: theme, accent: accent, onAccent: theme.onAccent(model.accent),
+                         close: { balancing = nil }, stripId: target.id)
+                // The sheet must end the test itself, so Escape and clicks outside do not close it.
+                .interactiveDismissDisabled()
+        }
+        .onAppear { if ProcessInfo.processInfo.environment["FFF3_PAGE"] == "balance" { openBalance(nil) } }
+    }
+
+    private func openBalance(_ id: UUID?) {
+        guard let id = id ?? model.devices.first?.id else { return }
+        balancing = BalanceTarget(id: id)
     }
 
     private var sidebar: some View {
@@ -65,6 +78,7 @@ struct ContentView: View {
                 }
                 .contextMenu {
                     Button("Rename…") { rename(device) }
+                    Button("Colour balance…") { openBalance(device.id) }
                     Button("Forget strip…", role: .destructive) { forget(device) }
                 }
             }
@@ -149,6 +163,10 @@ struct ContentView: View {
         alert.buttons.first?.hasDestructiveAction = true
         if alert.runModal() == .alertFirstButtonReturn { model.forget(device.id) }
     }
+}
+
+private struct BalanceTarget: Identifiable {
+    let id: UUID
 }
 
 private struct SidebarRow: View {

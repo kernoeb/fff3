@@ -8,6 +8,26 @@ struct KnownDevice: Codable, Hashable, Identifiable, Sendable {
     let advertisedName: String
     let family: LedFamily
     var label: String?
+    /// nil when the strip needs no correction.
+    var balance: ColorBalance?
+
+    init(id: UUID, advertisedName: String, family: LedFamily, label: String? = nil, balance: ColorBalance? = nil) {
+        self.id = id
+        self.advertisedName = advertisedName
+        self.family = family
+        self.label = label
+        self.balance = balance
+    }
+
+    // An unreadable balance must not lose the strip, and with it every saved strip.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        advertisedName = try container.decode(String.self, forKey: .advertisedName)
+        family = try container.decode(LedFamily.self, forKey: .family)
+        label = try container.decodeIfPresent(String.self, forKey: .label)
+        balance = try? container.decodeIfPresent(ColorBalance.self, forKey: .balance)
+    }
 
     var displayName: String {
         if let label, !label.trimmingCharacters(in: .whitespaces).isEmpty { return label }

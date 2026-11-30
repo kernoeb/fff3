@@ -34,6 +34,7 @@ The Light page has:
 - a colour wheel that sends while you drag
 - brightness, and 3 whites (2700 K, 4000 K and 6500 K) made from the RGB LEDs
 - the family's built-in effects and scenes, with their speed
+- Colour balance, also in a strip's right-click menu: LED batches differ, so lower a channel until the strips show the same white. There is one setting for white and one for dim white. Light in between, from a darker colour or a lower brightness, blends the two. It applies to every colour the Mac sends, music included, but not to built-in effects.
 
 The Music page has:
 
@@ -88,7 +89,7 @@ On 80 runs (11 songs, clean, microphone and quiet versions, from the start and f
 
 These environment variables help to check the app without clicking through it:
 
-- `FFF3_PAGE=light`, `music` or `add` opens that page
+- `FFF3_PAGE=light`, `music` or `add` opens that page, and `balance` opens Colour balance over the Light page
 - `FFF3_AUDIO_FILE=song.f32` plays a decoded song into the analyser in real time instead of capturing, so music sync can run on the strips without audio permissions
 - `FFF3_BLE_LOG=1` prints each frame as it goes to a strip, with the time in milliseconds
 - `FFF3_BEAT_LOG=1` prints one Beat lock line a second, like `adb logcat -s fff3-beat`, plus the loudness

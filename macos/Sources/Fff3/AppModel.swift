@@ -31,6 +31,7 @@ final class AppModel {
     private(set) var live = LiveMusic()
     @ObservationIgnored private var engine: MusicEngine?
     @ObservationIgnored private var musicTargets: [UUID] = []
+    @ObservationIgnored private var balancing = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     @ObservationIgnored private(set) var controller: LedController!
@@ -139,6 +140,44 @@ final class AppModel {
 
     func retry() { controller.retryNow() }
 
+    /// Shows `test` on every strip, each with its saved balance, so they can be compared.
+    /// Like music, this light is not recorded; `endBalance` puts the strips back.
+    func beginBalance(test: Rgb) {
+        stopMusic()
+        balancing = true
+        // Strips at different brightness cannot be compared, and the test colours assume full brightness.
+        controller.send(data.devices.map(\.id), [.power(true), .brightness(100), .color(test)])
+    }
+
+    func showBalanceTest(_ test: Rgb) {
+        controller.send(data.devices.map(\.id), [.color(test)])
+    }
+
+    func previewBalance(_ id: UUID, _ balance: ColorBalance, test: Rgb) {
+        controller.setBalance(id, balance.isNeutral ? nil : balance)
+        controller.send([id], [.color(test)])
+    }
+
+    /// Saves `drafts` when given, drops the previews either way, and restores every strip.
+    func endBalance(saving drafts: [UUID: ColorBalance]?) {
+        if let drafts {
+            for (id, balance) in drafts {
+                guard let index = data.devices.firstIndex(where: { $0.id == id }) else { continue }
+                data.devices[index].balance = balance.isNeutral ? nil : balance
+            }
+            save()
+        }
+        balancing = false
+        controller.setDevices(data.devices)
+        for device in data.devices {
+            // The test set full brightness, so an unknown brightness is now known.
+            let brightness = data.states[device.id.uuidString]?.brightness ?? 100
+            data.states[device.id.uuidString, default: LedState()].brightness = brightness
+            controller.send([device.id], [.brightness(brightness)])
+        }
+        restore(data.devices.map(\.id))
+    }
+
 
     private var musicSettings: MusicSettings {
         MusicSettings(
@@ -148,7 +187,7 @@ final class AppModel {
     }
 
     func startMusic() async {
-        guard !musicRunning, !targetIds.isEmpty else { return }
+        guard !musicRunning, !balancing, !targetIds.isEmpty else { return }
         musicError = nil
         let source: AudioSource
         if let file = ProcessInfo.processInfo.environment["FFF3_AUDIO_FILE"] {
@@ -159,7 +198,7 @@ final class AppModel {
                 return
             }
             // A second click during the permission request must not start a second engine.
-            guard !musicRunning, !targetIds.isEmpty else { return }
+            guard !musicRunning, !balancing, !targetIds.isEmpty else { return }
             source = MicrophoneSource()
         } else {
             source = SystemAudioSource()
@@ -184,7 +223,8 @@ final class AppModel {
         engine.stop()
         musicRunning = false
         live = LiveMusic()
-        restoreAfterMusic()
+        restore(musicTargets)
+        musicTargets = []
     }
 
     func beat(_ command: BeatCommand) { engine?.send(command) }
@@ -195,9 +235,9 @@ final class AppModel {
         musicError = message
     }
 
-    /// Puts each strip back as it was before music started, like `MusicRestore.kt`.
-    private func restoreAfterMusic() {
-        for id in musicTargets where data.devices.contains(where: { $0.id == id }) {
+    /// Puts each strip back as it was before music or a balance test, like `MusicRestore.kt`.
+    private func restore(_ ids: [UUID]) {
+        for id in ids where data.devices.contains(where: { $0.id == id }) {
             let state = data.states[id.uuidString]
             var commands: [Command] = []
             if let effect = state?.effectId {
@@ -215,12 +255,12 @@ final class AppModel {
             }
             controller.send([id], commands)
         }
-        musicTargets = []
         scheduleSave()
     }
 
     func shutdown() {
         stopMusic()
+        if balancing { endBalance(saving: nil) }
         save()
         controller.closeAll()
     }
