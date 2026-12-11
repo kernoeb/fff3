@@ -34,8 +34,10 @@ internal object AppShortcuts {
         if (gone.isNotEmpty()) manager.disableShortcuts(gone, context.getString(R.string.shortcut_favourite_gone))
     }
 
+    fun shortcutId(favouriteId: String): String = ID_PREFIX + favouriteId
+
     private fun build(context: Context, favourite: Favourite, rank: Int): ShortcutInfo {
-        val id = ID_PREFIX + favourite.id
+        val id = shortcutId(favourite.id)
         val color = favourite.color
         return ShortcutInfo.Builder(context, id)
             .setShortLabel(favourite.name)

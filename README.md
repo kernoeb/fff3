@@ -45,6 +45,33 @@ Beat lock finds the tempo and keeps the lights on the beat, even in quiet parts 
 
 Each strip accepts only 1 Bluetooth connection at a time. While one app holds a strip, the other cannot reach it.
 
+## Control from automation apps
+
+Automation apps such as Tasker, Automate or an NFC tag app can switch the strips on or off without opening fff3. They start an activity that shows nothing, sends the command and closes.
+
+Start an activity with these values:
+
+- package: `com.kernoeb.fff3`
+- class: `com.kernoeb.fff3.system.ShortcutActivity`
+- action: `com.kernoeb.fff3.action.POWER`
+- extra `com.kernoeb.fff3.extra.POWER`: `on`, `off` or `toggle`, as a string, in capitals or not. Any other value, or no value, means `toggle`.
+- extra `com.kernoeb.fff3.extra.TARGET`, optional: `device:<address>` for one strip, or `group:<id>` for a group, as a string. Without it, the command goes to every strip.
+
+To find a strip's address, open Add a strip and tap Scan. Each strip found shows its address, such as `BE:16:FA:00:12:34`. fff3 does not show group ids.
+
+If the target value does not parse, fff3 ignores the command. If the strip or group no longer exists in fff3, the command goes to every strip.
+
+The strips cannot report whether they are on, so `toggle` uses the last power command fff3 sent. If fff3 thinks one of the target strips is on, it sends Off. Otherwise it sends On. If you switch a strip with its remote or another app, `toggle` can send the state the strip already has.
+
+To test it from a computer:
+
+```sh
+adb shell am start -n com.kernoeb.fff3/.system.ShortcutActivity \
+  -a com.kernoeb.fff3.action.POWER \
+  --es com.kernoeb.fff3.extra.POWER on \
+  --es com.kernoeb.fff3.extra.TARGET device:BE:16:FA:00:12:34
+```
+
 ## For developers
 
 Read [CLAUDE.md](CLAUDE.md) and [ARCHITECTURE.md](ARCHITECTURE.md) before you change code. They cover decisions already made, the build, releases, signing and the tools to test Beat lock on real songs. For the Mac app, read [macos/README.md](macos/README.md) too.

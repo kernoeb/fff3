@@ -52,10 +52,18 @@
         <activity
             android:name=".system.ShortcutActivity"
             android:excludeFromRecents="true"
-            android:exported="false"
+            android:exported="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.NoDisplay">
+            <!-- Exported for automation apps. See "Control from automation apps" in README.md.
+                 From Android 14, an explicit intent from another app must match a filter. -->
+            <intent-filter>
+                <action android:name="com.kernoeb.fff3.action.POWER" />
+                <action android:name="com.kernoeb.fff3.action.FAVOURITE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".system.TileSettingsActivity"
